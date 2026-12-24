@@ -1,0 +1,1 @@
+# sha256 (24 digits) of 64 bytes, name of the table in SpaghettiKart's source; made by known_tables.py
