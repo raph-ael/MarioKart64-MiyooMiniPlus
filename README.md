@@ -16,7 +16,7 @@ European and Japanese ROMs do not work, because SpaghettiKart only knows the Ame
 
 ## Installation
 
-1. Download `MarioKart64-MiyooMiniPlus-<version>.zip` from [Releases](https://github.com/raph-ael/SpaghettiKartMiyooMiniPlus/releases) and unpack it onto the root of the SD card. The folder `Roms` is merged with the one that is already there.
+1. Download `MarioKart64-MiyooMiniPlus-<version>.zip` from [Releases](../../releases) and unpack it onto the root of the SD card. The folder `Roms` is merged with the one that is already there.
 2. Copy your ROM into `Roms/PORTS/Games/MarioKart64/`. The file name does not matter.
 3. On the Miyoo, open *Ports* and run *~Import ports*. The game then appears under *Platform*.
 4. Start it. The first start creates the file `mk64.o2r` from your ROM. **This took about 4 minutes on the author's device.** Leave the device switched on; later starts skip this step.
@@ -64,14 +64,14 @@ The game runs at 30 frames per second like the original. Measured on the device 
 | "No ROM found" | The ROM must be unpacked (no `.zip`) and lie next to `start.sh` |
 | "This ROM could not be used" | Compare the SHA-1. Only the American version works. Details are in `convert.log` |
 | The first start was interrupted | Just start again, an unfinished file is never used |
-| The game quits | Open an [issue](https://github.com/raph-ael/SpaghettiKartMiyooMiniPlus/issues) and attach `log.txt`. **Never attach your ROM, `mk64.o2r` or save** |
+| The game quits | Open an [issue](../../issues) and attach `log.txt`. **Never attach your ROM, `mk64.o2r` or save** |
 
 ## Building it yourself
 
 Linux with `bash`, `git`, `python3` and a C/C++ compiler (only needed for the PC version). No root rights: the script downloads the compiler (Zig), CMake, Ninja and all libraries into `miyoo/work`.
 
 ```bash
-git clone https://github.com/raph-ael/SpaghettiKartMiyooMiniPlus.git
+git clone https://github.com/raph-ael/SpaghettiKartMiyooMiniPlus-.git SpaghettiKartMiyooMiniPlus
 cd SpaghettiKartMiyooMiniPlus
 git config core.hooksPath miyoo/hooks   # refuses commits with game data
 miyoo/setup.sh arm

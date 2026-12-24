@@ -16,7 +16,7 @@ Europäische und japanische ROMs gehen nicht, weil SpaghettiKart nur die amerika
 
 ## Installation
 
-1. Lade `MarioKart64-MiyooMiniPlus-<Version>.zip` unter [Releases](https://github.com/raph-ael/SpaghettiKartMiyooMiniPlus/releases) herunter und entpacke es direkt auf die SD-Karte. Der Ordner `Roms` wird mit dem vorhandenen zusammengeführt.
+1. Lade `MarioKart64-MiyooMiniPlus-<Version>.zip` unter [Releases](../../releases) herunter und entpacke es direkt auf die SD-Karte. Der Ordner `Roms` wird mit dem vorhandenen zusammengeführt.
 2. Kopiere deine ROM nach `Roms/PORTS/Games/MarioKart64/`. Der Dateiname ist egal.
 3. Öffne auf dem Miyoo *Ports* und starte *~Import ports*. Danach steht das Spiel unter *Platform*.
 4. Starte es. Beim ersten Start entsteht aus deiner ROM die Datei `mk64.o2r`. **Auf dem Gerät des Autors dauerte das etwa 4 Minuten.** Lass das Gerät dabei an. Spätere Starts überspringen diesen Schritt.
@@ -64,7 +64,7 @@ Das Spiel läuft wie das Original mit 30 Bildern pro Sekunde. Auf dem Gerät gem
 | „Keine ROM gefunden" | Die ROM muss entpackt sein (kein `.zip`) und neben `start.sh` liegen |
 | „Diese ROM ist nicht verwendbar" | SHA-1 vergleichen. Nur die amerikanische Fassung geht. Einzelheiten stehen in `convert.log` |
 | Der erste Start wurde unterbrochen | Einfach neu starten, eine halbfertige Datei wird nie benutzt |
-| Das Spiel beendet sich | Ein [Issue](https://github.com/raph-ael/SpaghettiKartMiyooMiniPlus/issues) öffnen und `log.txt` anhängen. **Niemals ROM, `mk64.o2r` oder Spielstand anhängen** |
+| Das Spiel beendet sich | Ein [Issue](../../issues) öffnen und `log.txt` anhängen. **Niemals ROM, `mk64.o2r` oder Spielstand anhängen** |
 
 ## Selbst bauen
 
