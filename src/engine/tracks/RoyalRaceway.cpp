@@ -31,7 +31,6 @@ extern "C" {
     #include "racing/actors.h"
     #include "racing/collision.h"
     #include "memory.h"
-    #include "courses/staff_ghost_data.h"
     extern const char *royal_raceway_dls[132];
 }
 
@@ -192,7 +191,7 @@ void RoyalRaceway::SetStaffGhost() {
         bCourseGhostDisabled = 1;
         D_80162DF4 = 1;
     }
-    D_80162DC4 = d_royal_raceway_staff_ghost;
+    D_80162DC4 = "__OTR__other/staff_ghosts/royal_raceway_staff_ghost";
     D_80162DE4 = 6;
 }
 

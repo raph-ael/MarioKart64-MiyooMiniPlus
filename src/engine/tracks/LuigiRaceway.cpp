@@ -35,7 +35,6 @@ extern "C" {
 #include "racing/collision.h"
 #include "code_8003DC40.h"
 #include "memory.h"
-#include "courses/staff_ghost_data.h"
 #include "racing/framebuffer_effects.h"
 #include "racing/skybox_and_splitscreen.h"
 extern const char* luigi_raceway_dls[120];
@@ -203,7 +202,7 @@ void LuigiRaceway::SetStaffGhost() {
         bCourseGhostDisabled = 1;
         D_80162DF4 = 1;
     }
-    D_80162DC4 = d_luigi_raceway_staff_ghost;
+    D_80162DC4 = "__OTR__other/staff_ghosts/luigi_raceway_staff_ghost";
     D_80162DE4 = 1;
 }
 

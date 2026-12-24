@@ -1,0 +1,17 @@
+:config:
+  no_compression: true
+mario_raceway_staff_ghost:
+  symbol: d_mario_raceway_staff_ghost
+  type: blob
+  offset: 0x63E280
+  size: 0xE9C
+luigi_raceway_staff_ghost:
+  symbol: d_luigi_raceway_staff_ghost
+  type: blob
+  offset: 0x63F11C
+  size: 0x1058
+royal_raceway_staff_ghost:
+  symbol: d_royal_raceway_staff_ghost
+  type: blob
+  offset: 0x640174
+  size: 0x1DCC

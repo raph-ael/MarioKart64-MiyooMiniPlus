@@ -832,7 +832,9 @@ void Companion::ProcessFile(YAML::Node root) {
             }
         }
 
-        this->gWriteMap[this->gCurrentFile][result.type].push_back(wEntry);
+        if(this->gConfig.exporterType != ExportType::Binary) {
+            this->gWriteMap[this->gCurrentFile][result.type].push_back(wEntry);
+        }
     }
 
     auto fsout = fs::path(this->gConfig.outputPath);
@@ -1034,7 +1036,9 @@ void Companion::Process() {
     if(!isDirectoryMode) {
         if(this->gRomPath.has_value()){
             std::ifstream input( this->gRomPath.value(), std::ios::binary );
-            this->gRomData = std::vector<uint8_t>( std::istreambuf_iterator( input ), {} );
+            this->gRomData.resize(fs::file_size(this->gRomPath.value()));
+            input.read((char*) this->gRomData.data(), this->gRomData.size());
+            N64::ToBigEndian(this->gRomData);
             input.close();
         }
 
@@ -1147,7 +1151,7 @@ void Companion::Process() {
             break;
         }
     }
-    this->gConfig.outputPath = output_path.string();
+    this->gConfig.outputPath = this->OutputPath.empty() ? output_path.string() : this->OutputPath;
 
     if(gbi) {
         auto key = gbi.as<std::string>();
@@ -1233,6 +1237,10 @@ void Companion::Process() {
         }
     }
 
+    if(this->OnProgress) {
+        spdlog::set_level(spdlog::level::err);
+    }
+
     this->gConfig.textureDefines = cfg["textures"] && (cfg["textures"].as<std::string>() == "ADDITIONAL_DEFINES");
 
     this->ParseHash();
@@ -1287,7 +1295,34 @@ void Companion::Process() {
         vWriter.Write((uint32_t) 0);
     }
 
-    for (const auto & entry : Torch::getRecursiveEntries(this->gAssetPath)){
+    const auto entries = Torch::getRecursiveEntries(this->gAssetPath);
+    size_t progress = 0;
+    std::unordered_set<std::string> referenced;
+    for (const auto & entry : entries){
+        std::ifstream input(entry.path());
+        bool list = false;
+        for (std::string line; std::getline(input, line);) {
+            const auto start = line.find_first_not_of(" \t");
+            if(start == std::string::npos || line.starts_with("#")) {
+                continue;
+            }
+            if(line.find("external_files:") != std::string::npos) {
+                list = true;
+            } else if(list && line[start] == '-') {
+                const auto name = line.find_first_not_of(" \"'", start + 1);
+                referenced.insert((this->gSourceDirectory / line.substr(name, line.find_last_not_of(" \"'\r") + 1 - name)).string());
+            } else if(list || start == 0) {
+                if(list || line[0] != ':') {
+                    break;
+                }
+            }
+        }
+    }
+    for (const auto & entry : entries){
+        if(this->OnProgress) {
+            this->OnProgress(progress++, entries.size());
+        }
+
         if(entry.is_directory())  {
             continue;
         }
@@ -1309,6 +1344,12 @@ void Companion::Process() {
         if (!this->gProcessedFiles.contains(this->gCurrentFile)) {
             ProcessFile(root);
             this->gProcessedFiles.insert(this->gCurrentFile);
+        }
+
+        // The parsed assets are in the archive now. Only files that others refer to are still needed.
+        if(this->gConfig.exporterType == ExportType::Binary && !referenced.contains(this->gCurrentFile)) {
+            this->gParseResults.erase(this->gCurrentFile);
+            this->gAddrMap.erase(this->gCurrentFile);
         }
     }
 
@@ -1334,9 +1375,11 @@ void Companion::Process() {
     }
 
     // Write entries hash
-    std::ofstream file(this->gDestinationDirectory / "torch.hash.yml", std::ios::binary);
-    file << this->gHashNode;
-    file.close();
+    if(this->OutputPath.empty()) {
+        std::ofstream file(this->gDestinationDirectory / "torch.hash.yml", std::ios::binary);
+        file << this->gHashNode;
+        file.close();
+    }
 
     auto end = duration_cast<milliseconds>(system_clock::now().time_since_epoch());
     auto level = spdlog::get_level();
@@ -1710,7 +1753,7 @@ std::optional<YAML::Node> Companion::AddAsset(YAML::Node asset) {
         }
     }
 
-    auto rom = this->GetRomData();
+    auto& rom = this->GetRomData();
     auto factory = this->GetFactory(type);
 
     if(!factory.has_value()) {

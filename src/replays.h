@@ -25,7 +25,7 @@ void replays_loop(void);
 
 extern s32 mio0encode(uintptr_t input, s32, uintptr_t);
 
-extern StaffGhost* D_80162DC4;
+extern const char* D_80162DC4; // name of the staff ghost
 extern s32 D_80162DC8;
 extern s32 D_80162DCC;
 extern u16 bPlayerGhostDisabled;

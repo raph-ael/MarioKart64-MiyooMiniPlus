@@ -30,7 +30,6 @@ extern "C" {
 #include "racing/actors.h"
 #include "racing/math_util.h"
 #include "code_80005FD0.h"
-extern StaffGhost* d_mario_raceway_staff_ghost;
 extern s8 gPlayerCount;
 }
 

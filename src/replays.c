@@ -15,7 +15,7 @@
 #include "code_80057C60.h"
 #include "kart_dma.h"
 #include "port/Game.h"
-#include "courses/staff_ghost_data.h"
+#include "libultraship/bridge/resourcebridge.h"
 
 u8* sReplayGhostBuffer;
 size_t sReplayGhostBufferSize;
@@ -40,7 +40,7 @@ static s16 sPlayerInputIdx;
 static u32* sPlayerInputs;
 
 uintptr_t staff_ghost_track_ptr;
-StaffGhost* D_80162DC4;
+const char* D_80162DC4;
 s32 D_80162DC8;
 s32 D_80162DCC;
 s32 D_80162DD0;
@@ -69,19 +69,19 @@ void load_course_ghost(void) {
     u8* dest = (u8*) sCourseGhostReplay;
     osInvalDCache(&sCourseGhostReplay[0], 0x4000);
 
-    u8* ghost = (u8*) D_80162DC4;
-
-    size_t size = 0;
-    if (ghost == (u8*) d_luigi_raceway_staff_ghost) {
-        size = 1046 * sizeof(StaffGhost);
-    } else if (ghost == (u8*) d_mario_raceway_staff_ghost) {
-        size = 935 * sizeof(StaffGhost);
-    } else if (ghost == (u8*) d_royal_raceway_staff_ghost) {
-        size = 1907 * sizeof(StaffGhost);
+    // Comes from the ROM like all other game data
+    u8* ghost = (u8*) ResourceGetDataByName(D_80162DC4);
+    size_t size = ghost != NULL ? ResourceGetSizeByName(D_80162DC4) : 0;
+    if (size > 0x3C00) { // the ghost buffer
+        size = 0x3C00;
+    }
+    if (size == 0) {
+        bCourseGhostDisabled = 1;
+        D_80162DF4 = 1;
     }
 
     // Manual memcpy required for byte swap
-    for (size_t i = 0; i < size; i += sizeof(StaffGhost)) {
+    for (size_t i = 0; i + sizeof(StaffGhost) <= size; i += sizeof(StaffGhost)) {
         dest[i] = ghost[i + 3];
         dest[i + 1] = ghost[i + 2];
         dest[i + 2] = ghost[i + 1];

@@ -36,7 +36,6 @@ extern "C" {
     #include "racing/actors.h"
     #include "racing/collision.h"
     #include "memory.h"
-    #include "courses/staff_ghost_data.h"
     #include "ending/podium_ceremony_actors.h"
     extern const char *royal_raceway_dls[];
 }

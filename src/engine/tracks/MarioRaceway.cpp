@@ -33,7 +33,6 @@ extern "C" {
     #include "assets/other/tracks/mario_raceway/mario_raceway_data.h"
     #include "racing/collision.h"
     #include "memory.h"
-    #include "courses/staff_ghost_data.h"
     extern const char *mario_raceway_dls[68];
 }
 
@@ -234,7 +233,7 @@ void MarioRaceway::SetStaffGhost() {
         bCourseGhostDisabled = 1;
         D_80162DF4 = 1;
     }
-    D_80162DC4 = d_mario_raceway_staff_ghost;
+    D_80162DC4 = "__OTR__other/staff_ghosts/mario_raceway_staff_ghost";
     D_80162DE4 = 0;
 }
 

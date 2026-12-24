@@ -1,3 +1,4 @@
+#include <filesystem>
 #include <iostream>
 #include "CLI11.hpp"
 #include "Companion.h"
@@ -50,6 +51,33 @@ int main(int argc, char *argv[]) {
         const auto instance = Companion::Instance = new Companion(filename, ArchiveType::O2R, debug, srcdir, destdir);
         instance->SetAdditionalFiles(additionalFiles);
         instance->Init(ExportType::Binary);
+    });
+
+    /* Generate an O2R on small devices: short output, progress, no half-finished archive */
+    const auto convert = app.add_subcommand("convert", "Convert - Generates an o2r quietly and prints its progress\n");
+
+    convert->add_option("<baserom>", filename, "")->required()->check(CLI::ExistingFile);
+
+    std::string convertOutput;
+    convert->add_option("-o,--output", convertOutput, "Path of the archive, otherwise as in config.yml");
+
+    convert->parse_complete_callback([&] {
+        const auto instance = Companion::Instance = new Companion(std::filesystem::path(filename), ArchiveType::O2R, false, std::string("."), std::string());
+        instance->OutputPath = convertOutput;
+        if (std::filesystem::exists("meta/mods.toml")) {
+            instance->SetAdditionalFiles({ "meta/mods.toml" }); // the game rejects an archive without it
+        }
+        instance->OnProgress = [](size_t done, size_t all) {
+            std::cout << "PROGRESS " << done * 100 / all << std::endl;
+        };
+        if (!convertOutput.empty()) {
+            std::filesystem::remove(convertOutput);
+        }
+        instance->Init(ExportType::Binary);
+        if (!convertOutput.empty() && !std::filesystem::exists(convertOutput)) {
+            std::cerr << "Nothing was written, probably this ROM is not supported" << std::endl;
+            std::exit(2);
+        }
     });
 
     /* Generate C code */
