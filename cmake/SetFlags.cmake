@@ -37,9 +37,9 @@ else()
     -Wno-parentheses
     -Wno-missing-braces
     -ffast-math
-    -flto=auto
+    $<$<NOT:$<BOOL:${USE_SOFTRAST}>>:-flto=auto>
     -pipe)
-  target_link_options(${PROJECT_NAME} PRIVATE -flto=auto)
+  target_link_options(${PROJECT_NAME} PRIVATE $<$<NOT:$<BOOL:${USE_SOFTRAST}>>:-flto=auto>)
 
   set(C_FLAGS -Werror-implicit-function-declaration
               -Wno-incompatible-pointer-types)

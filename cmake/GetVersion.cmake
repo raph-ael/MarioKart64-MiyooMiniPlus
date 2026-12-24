@@ -31,6 +31,10 @@ else()
   set(PROJECT_VERSION_PATCH 0)
 endif()
 
+if(USE_SOFTRAST)
+  set(PROJECT_VERSION "Miyoo") # shown in the menu
+endif()
+
 set(NATO_PHONETIC_ALPHABET
     "Alfa" "Bravo" "Charlie" "Delta" "Echo" "Foxtrot" "Golf" "Hotel"
     "India" "Juliett" "Kilo" "Lima" "Mike" "November" "Oscar" "Papa"

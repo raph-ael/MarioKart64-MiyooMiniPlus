@@ -4,6 +4,9 @@
 #include "ship/audio/CoreAudioAudioPlayer.h"
 #endif
 
+#ifdef MIYOO
+#include "fast/backends/gfx_soft_miyoo.h"
+#endif
 #include "ship/Context.h"
 #include "ship/config/Config.h"
 #include "ship/controller/controldeck/ControlDeck.h"
@@ -27,6 +30,10 @@ void Audio::InitAudioPlayer() {
             break;
 #endif
         case AudioBackend::SDL:
+#ifdef MIYOO
+            mAudioPlayer = std::make_shared<Miyoo::AudioPlayer>(this->mAudioSettings);
+            break;
+#endif
             mAudioPlayer = std::make_shared<SDLAudioPlayer>(this->mAudioSettings);
             break;
         default:

@@ -24,6 +24,9 @@
 #include "ship/port/mobile/MobileImpl.h"
 #endif
 
+#ifdef USE_SOFTRAST
+#include <imgui_impl_sdl2.h>
+#endif
 #ifdef ENABLE_OPENGL
 #include <imgui_impl_opengl3.h>
 #include <imgui_impl_sdl2.h>
@@ -51,6 +54,9 @@ void Fast3dGui::Init(GuiWindowInitData windowImpl) {
 }
 
 bool Fast3dGui::SupportsViewports() {
+#ifdef USE_SOFTRAST
+    return false;
+#endif
 #ifdef __linux__
     const char* currentDesktop = std::getenv("XDG_CURRENT_DESKTOP");
     if (currentDesktop && std::string(currentDesktop) == "gamescope") {
@@ -304,6 +310,17 @@ void Fast3dGui::DrawFloatingWindows() {
 }
 
 void Fast3dGui::CalculateGameViewport() {
+#ifdef USE_SOFTRAST
+    // No GUI: the game always fills the whole screen
+    auto soft = mInterpreter.lock();
+    soft->GetDimensions(&soft->mCurDimensions.width, &soft->mCurDimensions.height, &soft->mCurWindowPosX,
+                        &soft->mCurWindowPosY);
+    soft->mGameWindowViewport.x = 0;
+    soft->mGameWindowViewport.y = 0;
+    soft->mGameWindowViewport.width = soft->mCurDimensions.width;
+    soft->mGameWindowViewport.height = soft->mCurDimensions.height;
+    return;
+#endif
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 0.0f);

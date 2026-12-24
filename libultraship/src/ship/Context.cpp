@@ -30,6 +30,12 @@
 #endif
 
 namespace Ship {
+#ifdef USE_SOFTRAST
+static constexpr size_t kLogQueue = 256; // 8192 messages take 3 MB
+#else
+static constexpr size_t kLogQueue = 8192;
+#endif
+
 std::unique_ptr<Context> Context::mContext;
 
 Context* Context::GetRawInstance() {
@@ -125,7 +131,7 @@ bool Context::InitLogging(spdlog::level::level_enum debugBuildLogLevel,
 
     try {
         // Setup Logging
-        spdlog::init_thread_pool(8192, 1);
+        spdlog::init_thread_pool(kLogQueue, 1);
         std::vector<spdlog::sink_ptr> sinks;
 
 #if (!defined(_WIN32)) || defined(_DEBUG)
@@ -173,7 +179,7 @@ bool Context::InitLogging(spdlog::level::level_enum debugBuildLogLevel,
         GetLogger()->set_level(debugBuildLogLevel);
         GetLogger()->flush_on(spdlog::level::trace);
 #else
-        mLogThreadPool = std::make_shared<spdlog::details::thread_pool>(8192, 1);
+        mLogThreadPool = std::make_shared<spdlog::details::thread_pool>(kLogQueue, 1);
         mLogger = std::make_shared<spdlog::async_logger>(GetName(), sinks.begin(), sinks.end(), mLogThreadPool,
                                                          spdlog::async_overflow_policy::block);
         GetLogger()->set_level(releaseBuildLogLevel);

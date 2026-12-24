@@ -4,7 +4,7 @@
 #include "ship/resource/archive/O2rArchive.h"
 #include "port/Engine.h"
 #include "semver.hpp"
-#include "utils/StringHelper.h"
+#include "ship/utils/StringHelper.h"
 #include <cstdlib>
 #include <memory>
 #include <optional>
@@ -58,6 +58,10 @@ void UnloadMods() {
 // at this point, which segfaults — a crash report on what should be a clean quit (e.g. when
 // the user declines the first-run "Generate one now?" prompt).
 void GenerateAssetsMods() {
+#ifdef USE_SOFTRAST
+    fprintf(stderr, "mk64.o2r not found, please create it from your ROM: mkassets convert -o mk64.o2r <ROM>\n");
+    _Exit(1);
+#endif
     if (GameEngine::ShowYesNoBox("No O2R Files", "No O2R files found. Generate one now?") == IDYES) {
         if (!GameEngine::GenAssetFile()) {
             GameEngine::ShowMessage("Error", "An error occured, no O2R file was generated.\n\nExiting...");

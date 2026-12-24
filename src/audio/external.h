@@ -437,4 +437,8 @@ extern OSMesgQueue* D_800EA3B4;
 
 /** @endcond */
 
+#ifdef USE_SOFTRAST
+void Audio_KeepPositions(const void* start, size_t size);
+#endif
+
 #endif

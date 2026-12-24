@@ -422,6 +422,24 @@ struct Unk_8018EFD8* func_800C1C88(u8 arg0, Vec3f position, f32* velocity, f32* 
     return NULL;
 }
 
+#ifdef USE_SOFTRAST
+// The memory from start on is about to be freed: sounds at a position in there stay where they are
+void Audio_KeepPositions(const void* start, size_t size) {
+    static f32 copies[ARRAY_COUNT(D_8018EFD8)][6];
+    for (size_t i = 0; i < ARRAY_COUNT(D_8018EFD8); i++) {
+        f32** pointers[] = { &D_8018EFD8[i].posX, &D_8018EFD8[i].posY, &D_8018EFD8[i].posZ,
+                             &D_8018EFD8[i].velX, &D_8018EFD8[i].velY, &D_8018EFD8[i].velZ };
+        for (size_t k = 0; k < 6; k++) {
+            const uintptr_t offset = (uintptr_t) *pointers[k] - (uintptr_t) start;
+            if (offset < size) {
+                copies[i][k] = k < 3 ? **pointers[k] : 0.0f;
+                *pointers[k] = &copies[i][k];
+            }
+        }
+    }
+}
+#endif
+
 void func_800C1DA4(Camera* arg0, Vec3s rot, struct Unk_8018EFD8* arg2) {
     f32 x;
     f32 y;

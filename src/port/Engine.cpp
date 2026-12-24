@@ -2,7 +2,16 @@
 
 #include <cstdlib>
 #include "ship/utils/StringHelper.h"
+#ifndef USE_SOFTRAST
 #include "GameExtractor.h"
+#else
+#include <algorithm>
+#include <chrono>
+#include <fstream>
+#include <thread>
+#include <fast/backends/gfx_soft.h>
+#include <fast/backends/gfx_soft_window.h>
+#endif
 #include "engine/mods/ModManager.h"
 #include "ui/ImguiUI.h"
 #include "ship/Context.h"
@@ -261,6 +270,9 @@ GameEngine::GameEngine() {
     loader->RegisterResourceFactory(std::make_shared<MK64::ResourceFactoryBinaryMinimapV0>(), RESOURCE_FORMAT_BINARY,
                                     "Minimap", static_cast<uint32_t>(MK64::ResourceType::Minimap), 0);
 
+#ifdef USE_SOFTRAST
+    return;
+#endif
     fontMono = CreateFontWithSize(16.0f, "fonts/Inconsolata-Regular.ttf");
     fontMonoLarger = CreateFontWithSize(20.0f, "fonts/Inconsolata-Regular.ttf");
     fontMonoLargest = CreateFontWithSize(24.0f, "fonts/Inconsolata-Regular.ttf");
@@ -271,6 +283,9 @@ GameEngine::GameEngine() {
 }
 
 bool GameEngine::GenAssetFile() {
+#ifdef USE_SOFTRAST
+    return false;
+#else
     auto extractor = new GameExtractor();
 
     if (!extractor->SelectGameFromUI()) {
@@ -291,6 +306,7 @@ bool GameEngine::GenAssetFile() {
                 "The extraction process will now begin.\n\nThis may take a few minutes.", SDL_MESSAGEBOX_INFORMATION);
 
     return extractor->GenerateOTR();
+#endif
 }
 
 uint32_t GameEngine::GetInterpolationFPS() {
@@ -363,6 +379,12 @@ void GameEngine::Create() {
 
 void GameEngine::Destroy() {
     AudioExit();
+#ifdef USE_SOFTRAST
+    // Everything is saved. Skip the destructors, they would run while helper threads are still active.
+    Ship::Context::GetRawInstance()->GetWindow()->SaveWindowToConfig();
+    Ship::Context::GetRawInstance()->GetConsoleVariables()->Save();
+    return;
+#endif
 #ifdef __SWITCH__
     Ship::Switch::Exit();
 #endif
@@ -426,12 +448,86 @@ void GameEngine::RunCommands(Gfx* pool, const std::vector<std::unordered_map<Mtx
     }
 }
 
+#ifdef USE_SOFTRAST
+extern "C" void SoftDropTextureInvalidations(bool apply);
+extern "C" size_t SoftPoolUsed(void);
+
+static uint64_t SoftNowNs() {
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+}
+
+// Game logic always runs at its native rate. If rendering cannot keep up, frames are dropped.
+static void SoftProcessGfxCommands(Gfx* commands, std::shared_ptr<Fast::Fast3dWindow> wnd) {
+    static const bool unthrottled = getenv("SOFT_UNTHROTTLED") != nullptr;
+    static const int statsEvery = getenv("SOFT_STATS") ? atoi(getenv("SOFT_STATS")) : 0;
+    static const int maxSkip = getenv("SOFT_MAXSKIP") ? atoi(getenv("SOFT_MAXSKIP")) : 3;
+    static uint64_t deadline = 0, lastEnd = 0, statStart = 0;
+    static uint64_t logicNs = 0, drawNs = 0, sleepNs = 0;
+    static int skipped = 0, statFrames = 0, statDrawn = 0;
+
+    const uint64_t t0 = SoftNowNs();
+    const uint64_t period = 1000000000ull / 30;
+    if (lastEnd) {
+        logicNs += t0 - lastEnd;
+    } else {
+        deadline = statStart = t0;
+    }
+    deadline += period;
+    if (t0 > deadline + 250000000ull) {
+        deadline = t0; // too far behind (loading, or logic too slow): do not try to catch up
+    }
+    wnd->HandleEvents();
+    const bool late = !unthrottled && t0 > deadline;
+    if (late && skipped < maxSkip) {
+        skipped++;
+        SoftDropTextureInvalidations(true);
+    } else {
+        skipped = 0;
+        SoftDropTextureInvalidations(false);
+        static const std::unordered_map<Mtx*, MtxF> none;
+        wnd->GetInterpreterWeak().lock()->mInterpolationIndex = 0;
+        wnd->DrawAndRunGraphicsCommands(commands, none);
+        statDrawn++;
+    }
+    const uint64_t t1 = SoftNowNs();
+    drawNs += t1 - t0;
+    if (!unthrottled && t1 < deadline) {
+        std::this_thread::sleep_for(std::chrono::nanoseconds(deadline - t1));
+    }
+    lastEnd = SoftNowNs();
+    sleepNs += lastEnd - t1;
+    if (statsEvery && ++statFrames == statsEvery) {
+        const Fast::Soft::Stats s = Fast::Soft::TakeStats();
+        const double n = statFrames, d = std::max(statDrawn, 1), sec = (lastEnd - statStart) / 1e9;
+        long rss = 0, hwm = 0;
+        std::ifstream st("/proc/self/status");
+        for (std::string line; std::getline(st, line);) {
+            sscanf(line.c_str(), "VmRSS: %ld", &rss);
+            sscanf(line.c_str(), "VmHWM: %ld", &hwm);
+        }
+        fprintf(stderr,
+                "[stats] frame %d: logic %.1f fps, drawn %.1f fps | ms/frame: logic+audio %.2f draw %.2f (setup %.2f wait "
+                "%.2f) raster %.2f cpu | tris %.0f | rss %ld MB peak %ld MB pool %zu KB\n",
+                Fast::SoftLogicFrame(), n / sec, statDrawn / sec, logicNs / n / 1e6, drawNs / d / 1e6, s.setupNs / d / 1e6,
+                s.waitNs / d / 1e6, s.rasterNs / d / 1e6, s.tris / d, rss / 1024, hwm / 1024, SoftPoolUsed() / 1024);
+        statFrames = statDrawn = 0;
+        logicNs = drawNs = sleepNs = 0;
+        statStart = lastEnd;
+    }
+}
+#endif
+
 /**
  * During the draw phase, the gfx pool is filled with graphics commands.
  * At the end of the game loop, these commands are sent into lus and interpreted
  * or translated into modern graphics commands
  */
 void GameEngine::ProcessGfxCommands(Gfx* pool) {
+#ifdef USE_SOFTRAST
+    SoftProcessGfxCommands(pool, std::static_pointer_cast<Fast::Fast3dWindow>(Ship::Context::GetRawInstance()->GetWindow()));
+    return;
+#endif
     std::vector<std::unordered_map<Mtx*, MtxF>> mtx_replacements;
     int target_fps = GameEngine::Instance->GetInterpolationFPS();
     if (CVarGetInteger("gModifyInterpolationTargetFPS", 0)) {

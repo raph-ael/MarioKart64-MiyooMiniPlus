@@ -315,6 +315,10 @@ void Gui::CheckSaveCvars() {
 }
 
 void Gui::StartDraw() {
+#ifdef USE_SOFTRAST
+    CalculateGameViewport();
+    return;
+#endif
     // Initialize the frame.
     StartFrame();
     // Draw the gui menus
@@ -324,6 +328,10 @@ void Gui::StartDraw() {
 }
 
 void Gui::EndDraw() {
+#ifdef USE_SOFTRAST
+    CheckSaveCvars();
+    return;
+#endif
     // Draw the game framebuffer into ImGui
     DrawGame();
     // End the frame

@@ -40,6 +40,23 @@ endif()
 # Toggle for GLES (Required for many ARM/Mobile platforms)
 option(USE_OPENGLES "Use OpenGLES instead of Desktop OpenGL" OFF)
 
+option(USE_SOFTRAST "Render in software, without GPU, GUI and asset extraction" OFF)
+option(MIYOO "Build for the Miyoo Mini Plus" OFF)
+if(USE_SOFTRAST)
+  add_compile_definitions(USE_SOFTRAST=1)
+  set(CMAKE_C_FLAGS_RELEASE "-O3 -DNDEBUG -fno-math-errno")
+  set(CMAKE_CXX_FLAGS_RELEASE "-O3 -DNDEBUG -fno-math-errno")
+  if(SOFT_PROFILE)
+    add_compile_definitions(SOFT_PROFILE)
+  endif()
+  if(MIYOO)
+    add_compile_definitions(MIYOO=1)
+    add_compile_options(-fsigned-char) # like on x86
+  else()
+    add_compile_options(-mssse3)
+  endif()
+endif()
+
 # Set game compilation version
 set(VERSION us)
 set(SKIP_XCODE_VERSION_CHECK ON)
@@ -110,6 +127,9 @@ file(
   "Resource.rc")
 
 list(APPEND ALL_FILES ${ALL_FILES_ROOT})
+if(USE_SOFTRAST)
+  list(FILTER ALL_FILES EXCLUDE REGEX "src/port/GameExtractor.cpp")
+endif()
 
 # Exclude specific files from the ALL_FILES list
 list(FILTER ALL_FILES EXCLUDE REGEX ".*.inc.c")
@@ -219,7 +239,7 @@ add_custom_command(
   VERBATIM)
 endif()
 
-if(NOT CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch" AND NOT USE_SOFTRAST)
   include(ExternalProject)
   # Torch's pinned spdlog bundles an fmt that trips a consteval error under
   # newer AppleClang (Xcode 16+): "call to consteval function
@@ -301,6 +321,10 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
                                     "${CMAKE_SOURCE_DIR}/SpaghettiKart.desktop")
   set_property(TARGET ${PROJECT_NAME} PROPERTY APPIMAGE_ICON_FILE
                                                "${CMAKE_SOURCE_DIR}/icon.png")
+endif()
+
+if(USE_SOFTRAST)
+  return()
 endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")

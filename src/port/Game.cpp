@@ -983,7 +983,44 @@ static void ApplyPendingReset() {
     gFadeModeSelection = FADE_MODE_LOGO;
 }
 
+#ifdef USE_SOFTRAST
+extern f32 gDeltaTime;
+// For tests: SOFT_RACE="track:players:mode:cc:character" starts a race, SOFT_AUTOPILOT=1 lets the computer drive
+static void SoftTestHooks() {
+    static const char* race = getenv("SOFT_RACE");
+    static const bool autopilot = getenv("SOFT_AUTOPILOT") != nullptr;
+    static int frame = 0;
+    static const int tour = getenv("SOFT_TOUR") ? atoi(getenv("SOFT_TOUR")) : 0; // next track after so many frames
+    if (race != nullptr && (++frame == 40 || (tour && frame > 40 && (frame - 40) % tour == 0))) {
+        int v[5] = { 0, 1, 0, 1, 0 };
+        sscanf(race, "%d:%d:%d:%d:%d", &v[0], &v[1], &v[2], &v[3], &v[4]);
+        gMenuSelection = START_MENU; // keeps the race setup from taking the track of the cup
+        gPlayerCount = v[1];
+        gModeSelection = v[2];
+        gCCSelection = v[3];
+        gScreenModeSelection = v[1] == 1 ? SCREEN_MODE_1P : v[1] == 2 ? SCREEN_MODE_2P_SPLITSCREEN_HORIZONTAL : SCREEN_MODE_3P_4P_SPLITSCREEN;
+        for (int i = 0; i < 4; i++) {
+            gCharacterSelections[i] = (v[4] + i) % 8;
+        }
+        gPlaceItemBoxes = v[2] != TIME_TRIALS;
+        TrackBrowser_SetTrackByIdx(tour ? (v[0] + (frame - 40) / tour) % 15 : v[0]);
+        gGamestateNext = RACING;
+        if (gGamestate == RACING) {
+            gGamestate = 255; // so that the track is loaded
+        }
+    }
+    if (autopilot && gGamestate == RACING && gRaceState == RACE_IN_PROGRESS) {
+        for (int i = 0; i < gPlayerCount; i++) {
+            gPlayers[i].type |= PLAYER_CPU;
+        }
+    }
+}
+#endif
+
 void push_frame() {
+#ifdef USE_SOFTRAST
+    SoftTestHooks();
+#endif
     ApplyPendingReset();
     GameEngine::StartAudioFrame();
     GameEngine::Instance->StartFrame();
@@ -1016,6 +1053,43 @@ void CM_ThrowRuntimeError(const char* fmt, ...) {
     exit(EXIT_FAILURE);
 }
 
+#ifdef USE_SOFTRAST
+#include <fast/backends/gfx_soft_window.h>
+#ifdef MIYOO
+#include <signal.h>
+#include <fast/backends/gfx_soft_miyoo.h>
+#include <ucontext.h>
+#include <unistd.h>
+extern "C" char __executable_start, etext;
+
+// Prints registers and everything on the stack that looks like a return address; resolve with nm.
+static void MiyooCrash(int sig, siginfo_t* info, void* data) {
+    const auto& m = ((ucontext_t*) data)->uc_mcontext;
+    fprintf(stderr, "[crash] signal %d addr %p pc %08lx lr %08lx\n[crash] r0 %08lx r1 %08lx r2 %08lx r3 %08lx r4 %08lx r5 %08lx\n[crash] stack",
+            sig, info->si_addr, m.arm_pc, m.arm_lr, m.arm_r0, m.arm_r1, m.arm_r2, m.arm_r3, m.arm_r4, m.arm_r5);
+    const uintptr_t* sp = (const uintptr_t*) m.arm_sp;
+    for (int i = 0, n = 0; i < 600 && n < 24; i++) {
+        if (sp[i] >= (uintptr_t) &__executable_start && sp[i] < (uintptr_t) &etext) {
+            fprintf(stderr, " %08lx", (unsigned long) sp[i]);
+            n++;
+        }
+    }
+    fprintf(stderr, "\n");
+    _exit(128 + sig);
+}
+
+static void InstallCrashHandler() {
+    signal(SIGTERM, [](int) { Miyoo::RequestQuit(); });
+    signal(SIGINT, [](int) { Miyoo::RequestQuit(); });
+    struct sigaction sa = {};
+    sa.sa_sigaction = MiyooCrash;
+    sa.sa_flags = SA_SIGINFO;
+    for (int sig : { SIGSEGV, SIGBUS, SIGILL, SIGABRT, SIGFPE }) {
+        sigaction(sig, &sa, nullptr);
+    }
+}
+#endif
+#endif
 #ifdef __APPLE__
 #include <CoreFoundation/CoreFoundation.h>
 #endif
@@ -1051,6 +1125,9 @@ extern "C"
 #endif
     // load_wasm();
     GameEngine::Create();
+#ifdef MIYOO
+    InstallCrashHandler();
+#endif
     audio_init();
     sound_init();
 
@@ -1081,9 +1158,15 @@ extern "C"
     while (WindowIsRunning()) {
         push_frame();
     }
+#ifndef USE_SOFTRAST
     CustomEngineDestroy();
+#endif
     // GameEngine::Instance->ProcessFrame(push_frame);
     GameEngine::Instance->Destroy();
+#ifdef USE_SOFTRAST
+    Fast::SoftShutdown();
+    fflush(nullptr);
+#endif
     // Everything user-visible (config, saves) is persisted by Destroy(). Skip the
     // remaining static destructors: their order is unspecified and some log after
     // spdlog's own statics are gone, crashing on quit (same class as issue #689).

@@ -266,6 +266,9 @@ void func_80295C6C(void) {
     gCollisionIndices = (u16*) gNextFreeMemoryAddress;
     generate_collision_grid();
     gNextFreeMemoryAddress += ALIGN16(gNumCollisionTriangles * sizeof(u16));
+#ifdef USE_SOFTRAST
+    get_next_available_memory_addr(0); // stops the game if the pool is too small
+#endif
 }
 
 UNUSED void func_80295D50(s16 arg0, s16 arg1) {

@@ -4,6 +4,9 @@
 #include "tracks/Track.h"
 #include "TrainCrossing.h"
 #include <memory>
+#ifdef USE_SOFTRAST
+#include <malloc.h>
+#endif
 #include "objects/Object.h"
 #include "port/Game.h"
 #include "engine/sky/Sky.h"
@@ -262,6 +265,18 @@ Object* World::GetObjectByIndex(size_t index) {
     return nullptr; // Or handle the error as needed
 }
 
+// Sounds that are still playing read the position of the actor that made them. Before it is deleted, they get a copy.
+template <typename T> static void KeepSoundPositions(const T& container) {
+#ifdef USE_SOFTRAST
+    for (const auto& element : container) {
+        if (element) {
+            const void* start = dynamic_cast<const void*>(element.get());
+            Audio_KeepPositions(start, malloc_usable_size(const_cast<void*>(start)));
+        }
+    }
+#endif
+}
+
 // Deletes all objects from the world
 void World::CleanWorld(void) {
     printf("[Game.cpp] Clean World\n");
@@ -274,17 +289,23 @@ void World::CleanWorld(void) {
     }
 
     gEditor.ClearObjects();
+    KeepSoundPositions(Actors);
     Actors.clear();
     StaticMeshActors.clear();
+    KeepSoundPositions(Objects);
     Objects.clear();
     Emitters.clear();
     Lakitus.clear();
-    Sky::Instance->GetSkyActors().clear();
+    if (Sky::Instance != nullptr) {
+        Sky::Instance->GetSkyActors().clear();
+    }
 }
 
 void World::CleanActors(void) {
     World::Reset();
+    KeepSoundPositions(Actors);
     Actors.clear();
     Lakitus.clear();
+    KeepSoundPositions(Objects);
     Objects.clear();
 }

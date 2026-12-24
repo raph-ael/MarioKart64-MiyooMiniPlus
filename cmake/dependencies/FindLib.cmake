@@ -17,7 +17,7 @@ if(NOT CMAKE_SYSTEM_NAME MATCHES "NintendoSwitch|CafeOS")
                                       Vorbis::vorbisenc Vorbis::vorbisfile)
 endif()
 
-if(UNIX AND NOT APPLE)
+if(UNIX AND NOT APPLE AND NOT USE_SOFTRAST)
   if(USE_OPENGLES)
     find_library(GLESv2_LIBRARY GLESv2 REQUIRED)
     target_link_libraries(${PROJECT_NAME} PRIVATE ${GLESv2_LIBRARY})
@@ -38,4 +38,4 @@ if(NOT USE_OPENGLES)
 endif()
 
 target_link_libraries(${PROJECT_NAME}
-                      PRIVATE torch ${ADDITIONAL_LIBRARY_DEPENDENCIES})
+                      PRIVATE $<$<NOT:$<BOOL:${USE_SOFTRAST}>>:torch> ${ADDITIONAL_LIBRARY_DEPENDENCIES})

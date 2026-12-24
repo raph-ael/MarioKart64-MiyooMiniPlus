@@ -7,7 +7,11 @@
 #include "fast/interpreter.h"
 #include "fast/backends/gfx_sdl.h"
 #include "fast/backends/gfx_dxgi.h"
+#ifndef USE_SOFTRAST
 #include "fast/backends/gfx_opengl.h"
+#endif
+#include "fast/backends/gfx_soft.h"
+#include "fast/backends/gfx_soft_window.h"
 #include "fast/backends/gfx_metal.h"
 #include "fast/backends/gfx_direct3d_common.h"
 #include "fast/backends/gfx_direct3d11.h"
@@ -36,7 +40,11 @@ Fast3dWindow::Fast3dWindow(std::shared_ptr<Ship::Gui> gui, std::shared_ptr<FastM
         AddAvailableWindowBackend(WindowBackend::FAST3D_SDL_METAL);
     }
 #endif
+#ifdef USE_SOFTRAST
+    AddAvailableWindowBackend(WindowBackend::FAST3D_SOFT);
+#else
     AddAvailableWindowBackend(WindowBackend::FAST3D_SDL_OPENGL);
+#endif
 }
 
 Fast3dWindow::Fast3dWindow(std::shared_ptr<Ship::Gui> gui)
@@ -141,6 +149,12 @@ void Fast3dWindow::InitWindowManager() {
         case WindowBackend::FAST3D_DXGI_DX11:
             mWindowManagerApi = new GfxWindowBackendDXGI();
             mRenderingApi = new GfxRenderingAPIDX11(static_cast<GfxWindowBackendDXGI*>(mWindowManagerApi));
+            break;
+#endif
+#ifdef USE_SOFTRAST
+        case WindowBackend::FAST3D_SOFT:
+            mRenderingApi = new GfxRenderingAPISoft();
+            mWindowManagerApi = new GfxWindowBackendSoft();
             break;
 #endif
 #ifdef ENABLE_OPENGL
@@ -401,6 +415,8 @@ std::string Fast3dWindow::GetWindowBackendName() {
             return "OpenGL";
         case WindowBackend::FAST3D_SDL_METAL:
             return "Metal";
+        case WindowBackend::FAST3D_SOFT:
+            return "Software";
         default:
             return "";
     }

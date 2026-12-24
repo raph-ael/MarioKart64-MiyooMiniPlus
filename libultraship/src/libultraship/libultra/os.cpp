@@ -1,3 +1,9 @@
+#ifdef USE_SOFTRAST
+#include "fast/backends/gfx_soft_window.h"
+#endif
+#ifdef MIYOO
+#include "fast/backends/gfx_soft_miyoo.h"
+#endif
 #include "libultraship/libultraship.h"
 #include <SDL2/SDL.h>
 #include <ratio>
@@ -30,6 +36,9 @@ void osContGetReadData(OSContPad* pad) {
     memset(pad, 0, sizeof(OSContPad) * __osMaxControllers);
 
     Ship::Context::GetRawInstance()->GetControlDeck()->WriteToPad(pad);
+#ifdef MIYOO
+    Miyoo::WritePad(&pad[0]);
+#endif
 }
 
 void osSetTime(OSTime time) {
@@ -47,6 +56,13 @@ uint64_t osGetTime() {
 
 // Returns the CPU clock count matching the N64 46.875Mhz cycle rate
 uint32_t osGetCount() {
+#ifdef USE_SOFTRAST
+    // Benchmarks and image tests run on a virtual clock so that they are reproducible
+    static const bool virtualClock = getenv("SOFT_UNTHROTTLED") != nullptr;
+    if (virtualClock) {
+        return Fast::SoftLogicFrame() * 1562500ull;
+    }
+#endif
     return std::chrono::duration_cast<n64CycleRateDuration>(std::chrono::steady_clock::now().time_since_epoch())
         .count();
 }

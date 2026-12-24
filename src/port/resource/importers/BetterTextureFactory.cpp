@@ -1,3 +1,4 @@
+#include <cstring>
 #include "BetterTextureFactory.h"
 #include "fast/resource/type/Texture.h"
 #include "spdlog/spdlog.h"
@@ -20,6 +21,15 @@ std::shared_ptr<Ship::IResource> loadPngTexture(std::shared_ptr<Ship::File> file
     texture->ImageDataSize = texture->Width * texture->Height * 4;
     texture->Flags = TEX_FLAG_LOAD_AS_IMG;
     return texture;
+}
+
+// Some drawing commands read more than the picture has. The console had other data there, here it must be own memory.
+static uint8_t* NewImage(size_t size, const std::string& path) {
+    // Karts are many and always complete. The last strip of a large picture may read a whole texture memory.
+    const size_t margin = path.starts_with("textures/karts/") ? 0 : size > 2048 ? 4096 : 1024;
+    auto image = new uint8_t[size + margin];
+    memset(image + size, 0, margin);
+    return image;
 }
 
 std::vector<std::string> extension = {".png", ".PNG", ".jpg", ".JPG", ".jpeg", ".JPEG", ".bmp", ".BMP"};
@@ -47,7 +57,7 @@ ResourceFactoryBinaryTextureV0::ReadResource(std::shared_ptr<Ship::File> file,
     texture->Width = reader->ReadUInt32();
     texture->Height = reader->ReadUInt32();
     texture->ImageDataSize = reader->ReadUInt32();
-    texture->ImageData = new uint8_t[texture->ImageDataSize];
+    texture->ImageData = NewImage(texture->ImageDataSize, initData->Path);
 
     reader->Read((char*)texture->ImageData, texture->ImageDataSize);
 
@@ -80,7 +90,7 @@ ResourceFactoryBinaryTextureV1::ReadResource(std::shared_ptr<Ship::File> file,
     texture->HByteScale = reader->ReadFloat();
     texture->VPixelScale = reader->ReadFloat();
     texture->ImageDataSize = reader->ReadUInt32();
-    texture->ImageData = new uint8_t[texture->ImageDataSize];
+    texture->ImageData = NewImage(texture->ImageDataSize, initData->Path);
 
     reader->Read((char*)texture->ImageData, texture->ImageDataSize);
 

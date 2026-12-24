@@ -62,4 +62,6 @@ option(BUILD_MARIO_ARTIST "Build with Mario Artist support" OFF)
 # default until its non-NAudio build is fixed upstream.
 option(BUILD_NAUDIO "Build with NAudio support" ON)
 
-add_subdirectory(torch)
+if(NOT USE_SOFTRAST)
+  add_subdirectory(torch)
+endif()

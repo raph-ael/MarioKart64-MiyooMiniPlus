@@ -1,6 +1,11 @@
 #include <libultraship.h>
 
 #include "Engine.h"
+#ifdef USE_SOFTRAST
+#include <fast/interpreter.h>
+#include <vector>
+Fast::Interpreter* GetInterpreter();
+#endif
 #include "fast/resource/type/DisplayList.h"
 #include "fast/resource/ResourceType.h"
 #include "resource/type/ResourceType.h"
@@ -30,6 +35,24 @@ extern "C" void gSPVertex(Gfx* pkt, uintptr_t v, int n, int v0) {
     __gSPVertex(pkt, v, n, v0);
 }
 
+#ifdef USE_SOFTRAST
+static std::vector<uintptr_t> sPendingInvalidations;
+
+// If the display list of a frame is never executed, its texture invalidations still have to happen.
+extern "C" void SoftDropTextureInvalidations(bool apply) {
+    if (apply) {
+        for (uintptr_t addr : sPendingInvalidations) {
+            if (addr == 0) {
+                gfx_texture_cache_clear();
+            } else {
+                GetInterpreter()->TextureCacheDelete((const uint8_t*) addr);
+            }
+        }
+    }
+    sPendingInvalidations.clear();
+}
+#endif
+
 extern "C" void gSPInvalidateTexCache(Gfx* pkt, uintptr_t texAddr) {
 #ifdef __SWITCH__
     // TODO: This kills performance on the Switch, we need to limit the amount of times we call this
@@ -50,5 +73,8 @@ extern "C" void gSPInvalidateTexCache(Gfx* pkt, uintptr_t texAddr) {
         }
     }
 
+#ifdef USE_SOFTRAST
+    sPendingInvalidations.push_back(texAddr);
+#endif
     __gSPInvalidateTexCache(pkt, texAddr);
 }

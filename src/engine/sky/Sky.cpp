@@ -66,6 +66,10 @@ Vtx Sky::mSkyboxScreenFour[8] = { // D_802B8A10
 
 Sky* Sky::Instance;
 
+Sky::~Sky() {
+    Instance = nullptr; // at the end of the program it is gone before the world
+}
+
 Sky::Sky() {
     Instance = this;
     guMtxIdent(&mSkyboxMatrix);

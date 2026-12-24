@@ -25,7 +25,13 @@
 s32 sGfxSeekPosition;
 s32 sPackedSeekPosition;
 
-static u8 sMemoryPool[0x10000000] ALIGNED4096;
+#ifdef USE_SOFTRAST
+#include <stdlib.h>
+#define POOL_SIZE 0x800000 // the largest race needs a small part of it, see SOFT_POOL
+#else
+#define POOL_SIZE 0x10000000
+#endif
+static u8 sMemoryPool[POOL_SIZE] ALIGNED4096;
 uintptr_t sPoolEnd = (uintptr_t) (sMemoryPool + sizeof(sMemoryPool));
 
 uintptr_t sPoolFreeSpace;
@@ -44,6 +50,12 @@ s32 memoryPadding[2];
            (unsigned long) (((sMemoryPool + sizeof(sMemoryPool)) - sMemoryPool)),                                           \
            (unsigned long) gNextFreeMemoryAddress)
 
+#ifdef USE_SOFTRAST
+size_t SoftPoolUsed(void) {
+    return gNextFreeMemoryAddress - (uintptr_t) sMemoryPool;
+}
+#endif
+
 /**
  * @brief Returns the address of the next available memory location and updates the memory pointer
  * to reference the next location of available memory based provided size to allocate.
@@ -56,6 +68,10 @@ void* get_next_available_memory_addr(uintptr_t size) {
     gNextFreeMemoryAddress += size;
 
     if (gNextFreeMemoryAddress > sPoolEnd) {
+#ifdef USE_SOFTRAST
+        fprintf(stderr, "memory pool exhausted\n");
+        abort();
+#endif
         printf("[memory.c] get_next_available_memory_addr(): Memory Pool Out of Bounds! Out of memory!\n");
         PRINT_MEMPOOL;
     }
@@ -70,7 +86,9 @@ void* get_next_available_memory_addr(uintptr_t size) {
  */
 void initialize_memory_pool() {
     // Clear pool
+#ifndef USE_SOFTRAST // it is zero from the start, and only pages in use shall take memory
     memset(sMemoryPool, 0, sizeof(sMemoryPool));
+#endif
 
     // Force the pointer to be exactly at the start of the aligned array
     uintptr_t poolStart = (uintptr_t)sMemoryPool;
@@ -102,6 +120,10 @@ void* allocate_memory(size_t size) {
     gNextFreeMemoryAddress += size;
 
     if (gNextFreeMemoryAddress > sPoolEnd) {
+#ifdef USE_SOFTRAST
+        fprintf(stderr, "memory pool exhausted\n");
+        abort();
+#endif
         printf("[memory.c] allocate_memory(): Memory Pool Out of Bounds! Out of memory!\n");
         PRINT_MEMPOOL;
     }

@@ -66,7 +66,11 @@ std::stack<std::string> currentDir;
 #define RATIO_Y(activeFb, dims) \
     ((mFbActive ? activeFb->second.applied_height : dims.height) / (2.0f * HALF_SCREEN_HEIGHT(activeFb)))
 
+#ifdef USE_SOFTRAST
+#define TEXTURE_CACHE_MAX_SIZE 500 // textures live in the little memory of the handheld
+#else
 #define TEXTURE_CACHE_MAX_SIZE 1024
+#endif
 
 namespace Fast {
 
@@ -1909,7 +1913,7 @@ void Interpreter::GfxSpTri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx
         cc_options |= SHADER_OPT(TEXEL1_BLEND);
     }
 
-    ColorCombinerKey key;
+    ColorCombinerKey key{}; // shader_id is not used here, but compared
     key.combine_mode = mRdp->combine_mode;
     key.options = cc_options;
 
@@ -3934,6 +3938,33 @@ bool gfx_othermode_h_handler_f3d(F3DGfx** cmd0) {
     return false;
 }
 
+#ifdef USE_SOFTRAST
+// The pictures of the karts take 42 MB altogether. The game refers to them by name only, so those that were not shown
+// for the longest time can go; they are loaded again when they are needed.
+static void LimitKartTextures(Interpreter* gfx, const char* name, const uint8_t* data) {
+    constexpr size_t kMax = 1000;
+    static std::list<std::pair<const char*, const uint8_t*>> order;
+    static std::unordered_map<const char*, decltype(order)::iterator> known;
+    if (strncmp(name, "__OTR__textures/karts/", 22) != 0) {
+        return;
+    }
+    auto it = known.find(name);
+    if (it != known.end()) {
+        it->second->second = data;
+        order.splice(order.end(), order, it->second);
+        return;
+    }
+    known[name] = order.insert(order.end(), { name, data });
+    if (order.size() > kMax) {
+        const auto [oldName, oldData] = order.front();
+        gfx->TextureCacheDelete(oldData);
+        Ship::Context::GetRawInstance()->GetResourceManager()->UnloadResource(std::string(oldName + 7));
+        known.erase(oldName);
+        order.pop_front();
+    }
+}
+#endif
+
 bool gfx_set_timg_handler_rdp(F3DGfx** cmd0) {
     Interpreter* gfx = mInstance.lock().get();
     F3DGfx* cmd = *cmd0;
@@ -3965,6 +3996,9 @@ bool gfx_set_timg_handler_rdp(F3DGfx** cmd0) {
             rawTexMetdata.v_pixel_scale = tex->VPixelScale;
             rawTexMetdata.type = tex->Type;
             rawTexMetdata.resource = tex;
+#ifdef USE_SOFTRAST
+            LimitKartTextures(gfx, imgData, tex->ImageData);
+#endif
         }
     }
 
@@ -3978,6 +4012,11 @@ bool gfx_set_timg_handler_rdp(F3DGfx** cmd0) {
     if (i <= 0x0FFFFFFF &&
         !(GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                              reinterpret_cast<LPCSTR>(i), &module))) {
+        return false;
+    }
+#elif UINTPTR_MAX == 0xFFFFFFFF
+    // 32-bit programs have valid data in this range; unresolved addresses are odd
+    if (i < 0x10000 || (i <= 0x0FFFFFFF && (i & 1))) {
         return false;
     }
 #else
