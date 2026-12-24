@@ -52,6 +52,7 @@ The game runs at 30 frames per second like the original. Measured on the device 
 
 - Every track was driven by the computer for a short while, and one cup for a longer time. Not every cup, ceremony and ghost has been checked.
 - The modes for several players need several controllers and are not useful on this device.
+- SpaghettiKart's own intro is skipped, the game starts with the original one.
 - The big screens beside some tracks stay black.
 - SpaghettiKart's settings menu, track editor and mods are not available or not tested.
 

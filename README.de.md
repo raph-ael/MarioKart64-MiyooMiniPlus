@@ -52,6 +52,7 @@ Das Spiel läuft wie das Original mit 30 Bildern pro Sekunde. Auf dem Gerät gem
 
 - Jede Strecke hat der Computer kurz gefahren, einen Cup länger. Nicht jeder Cup, jede Siegerehrung und jeder Geist ist geprüft.
 - Die Modi für mehrere Spieler brauchen mehrere Controller und sind auf diesem Gerät nicht sinnvoll.
+- Das eigene Intro von SpaghettiKart wird übersprungen, das Spiel beginnt mit dem originalen.
 - Die Großbildschirme neben manchen Strecken bleiben schwarz.
 - Das Einstellungsmenü, den Strecken-Editor und Mods von SpaghettiKart gibt es hier nicht oder sie sind ungetestet.
 
