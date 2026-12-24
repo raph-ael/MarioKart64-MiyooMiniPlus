@@ -60,6 +60,13 @@ extern "C" void Graphics_PushFrame(Gfx* pool) {
 // Create the world instance
 static World sWorldInstance;
 
+// The intro of SpaghettiKart ("powered by ...") is left out on the Miyoo, the game starts with its own
+#ifdef USE_SOFTRAST
+#define SKIP_INTRO 1
+#else
+#define SKIP_INTRO 0
+#endif
+
 // Deferred cleaning when clearing all actors in the editor
 bool bCleanWorld = false;
 
@@ -956,7 +963,7 @@ static void ApplyPendingReset() {
     TrackBrowser::Instance->Reset();
 
     // Land on the same screen the gSkipIntro setting picks at boot.
-    switch (CVarGetInteger("gSkipIntro", 0)) {
+    switch (CVarGetInteger("gSkipIntro", SKIP_INTRO)) {
         case 0:
             gMenuSelection = HARBOUR_MASTERS_MENU;
             break;
@@ -1133,7 +1140,7 @@ extern "C"
 
     CustomEngineInit();
 
-    switch(CVarGetInteger("gSkipIntro", 0)) {
+    switch(CVarGetInteger("gSkipIntro", SKIP_INTRO)) {
         case 0:
             gMenuSelection = HARBOUR_MASTERS_MENU;
             break;

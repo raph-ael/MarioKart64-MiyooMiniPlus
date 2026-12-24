@@ -341,7 +341,7 @@ bool AudioPlayer::DoInit() {
         return true;
     }
     AoAttr attr{};
-    attr.rate = GetSampleRate();
+    attr.rate = kRate;
     attr.sound = 1; // stereo, 16 bit, I2S master
     attr.frames = kAoFrames;
     attr.samplesPerFrame = kAoChunk;
@@ -384,11 +384,16 @@ void AudioPlayer::Stop() {
 
 void AudioPlayer::ThreadMain() {
     int16_t chunk[kAoChunk * 2];
+    using Clock = std::chrono::steady_clock;
+    const Clock::duration length = std::chrono::microseconds(1000000LL * kAoChunk / kRate);
+    Clock::time_point end; // when the driver has played everything it got
+    int sent = 0, gaps = 0, peak = 0;
     for (;;) {
         {
             std::unique_lock<std::mutex> lk(mMutex);
             mCv.wait(lk, [&] { return mQuit || mWrite - mRead >= (size_t)kAoChunk; });
             if (mQuit) {
+                fprintf(stderr, "[miyoo] sound: %d s, loudest sample %d, %d gaps\n", sent * kAoChunk / kRate, peak, gaps);
                 return;
             }
             for (int i = 0; i < kAoChunk; i++) {
@@ -398,6 +403,17 @@ void AudioPlayer::ThreadMain() {
             }
             mRead += kAoChunk;
         }
+        for (int16_t s : chunk) {
+            peak = std::max(peak, std::abs((int)s));
+        }
+        const Clock::time_point now = Clock::now();
+        if (now > end) {
+            gaps += sent++ > 0;
+            end = now;
+        } else {
+            sent++;
+        }
+        end += length;
         AoFrame f{};
         f.sound = 1;
         f.data[0] = chunk;
@@ -413,7 +429,7 @@ void AudioPlayer::ThreadMain() {
 
 int32_t AudioPlayer::Buffered() {
     std::lock_guard<std::mutex> lk(mMutex);
-    return mWrite - mRead;
+    return (int64_t)(mWrite - mRead) * GetSampleRate() / kRate;
 }
 
 void AudioPlayer::DoPlay(const uint8_t* buf, size_t len) {
@@ -424,12 +440,11 @@ void AudioPlayer::DoPlay(const uint8_t* buf, size_t len) {
         if (mRing.empty() || mWrite - mRead > 6000) {
             return;
         }
-        for (size_t i = 0; i < n; i++) {
-            const size_t p = (mWrite + i) & (kRing - 1);
-            mRing[p * 2] = s[i * 2];
-            mRing[p * 2 + 1] = s[i * 2 + 1];
-        }
-        mWrite += n;
+        mResampler.Run(s, n, [&](int16_t left, int16_t right) {
+            const size_t p = mWrite++ & (kRing - 1);
+            mRing[p * 2] = left;
+            mRing[p * 2 + 1] = right;
+        });
     }
     mCv.notify_one();
 }

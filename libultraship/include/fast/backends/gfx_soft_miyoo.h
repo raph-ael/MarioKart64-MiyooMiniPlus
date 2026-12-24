@@ -1,6 +1,7 @@
 #pragma once
 #ifdef MIYOO
 #include "ship/audio/AudioPlayer.h"
+#include "fast/backends/gfx_soft_resample.h"
 #include "libultraship/libultra/controller.h"
 #include <atomic>
 #include <condition_variable>
@@ -33,6 +34,8 @@ class AudioPlayer final : public Ship::AudioPlayer {
   private:
     void ThreadMain();
     static constexpr int kRing = 16384; // stereo frames, power of two
+    static constexpr int kRate = 32000; // the hardware only knows the usual rates, the game makes 26800
+    SoftResampler mResampler{ (uint32_t)GetSampleRate(), kRate };
     std::vector<int16_t> mRing;
     size_t mRead = 0, mWrite = 0; // guarded by mMutex
     std::mutex mMutex;
